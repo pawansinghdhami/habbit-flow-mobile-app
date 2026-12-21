@@ -16,6 +16,9 @@ import { getCurrentStreak, getLocalDateKey } from "../utils/date";
 import { useThemeStore } from "../store/themeStore";
 import HistoryScreen from "./HistoryScreen";
 import { syncHabitReminders } from "../services/notificationService";
+import AddTaskForm from "../components/AddTaskForm";
+import TaskCard from "../components/TaskCard";
+import { useTaskStore } from "../store/taskStore";
 
 async function refreshReminderSchedule(askPermission = false) {
   try {
@@ -50,9 +53,81 @@ export default function TodayScreen() {
   const setThemeMode = useThemeStore((state) => state.setMode);
 
   const habits = useHabitStore((state) => state.habits);
+  const addHabit = useHabitStore((state) => state.addHabit);
+  const deleteHabit = useHabitStore((state) => state.deleteHabit);
+  const updateHabit = useHabitStore((state) => state.updateHabit);
+
+  const tasks = useTaskStore((state) => state.tasks);
+  const addTask = useTaskStore((state) => state.addTask);
+  const updateTask = useTaskStore((state) => state.updateTask);
+  const deleteTask = useTaskStore((state) => state.deleteTask);
+  const toggleTask = useTaskStore((state) => state.toggleTask);
+
+  const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
+  const toggleHabit = useHabitStore((state) => state.toggleHabit);
+  const [isAddFormVisible, setIsAddFormVisible] = useState(false);
+
+  const [isAddTaskFormVisible, setIsAddTaskFormVisible] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
   const today = new Date();
   const todayKey = getLocalDateKey(today);
+  const tomorrowStart = new Date(today);
+  tomorrowStart.setHours(0, 0, 0, 0);
+  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+
+  const sortByDueAt = (a: (typeof tasks)[number], b: (typeof tasks)[number]) =>
+    new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
+
+  const todayAndOverdueTasks = tasks
+    .filter((task) => {
+      const dueAt = new Date(task.dueAt);
+      const isToday = getLocalDateKey(dueAt) === todayKey;
+      const isIncompleteOverdue = !task.completed && dueAt < today;
+      return isToday || isIncompleteOverdue;
+    })
+    .sort(sortByDueAt);
+
+  const upcomingTasks = tasks
+    .filter((task) => new Date(task.dueAt) >= tomorrowStart)
+    .sort(sortByDueAt);
+
+  function renderTask(task: (typeof tasks)[number]) {
+    const isOverdue = !task.completed && new Date(task.dueAt) < new Date();
+
+    return (
+      <View key={task.id}>
+        <TaskCard
+          task={task}
+          isOverdue={isOverdue}
+          onToggle={toggleTask}
+          onDelete={deleteTask}
+          onEdit={() => {
+            setIsAddTaskFormVisible(false);
+            setEditingTaskId(task.id);
+          }}
+        />
+
+        {editingTaskId === task.id && (
+          <AddTaskForm
+            key={`edit-task-${task.id}`}
+            initialTitle={task.title}
+            initialDetail={task.detail}
+            initialDueAt={task.dueAt}
+            initialReminderEnabled={task.reminderEnabled}
+            submitLabel="Save changes"
+            onCancel={() => setEditingTaskId(null)}
+            onSave={(title, detail, dueAt, reminderEnabled) => {
+              updateTask(task.id, title, detail, dueAt, reminderEnabled);
+              setEditingTaskId(null);
+            }}
+          />
+        )}
+      </View>
+    );
+  }
+
+  const [isHistoryVisible, setIsHistoryVisible] = useState(false);
 
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(today);
@@ -64,15 +139,6 @@ export default function TodayScreen() {
       dayLabel: String(date.getDate()),
     };
   });
-
-  const addHabit = useHabitStore((state) => state.addHabit);
-  const deleteHabit = useHabitStore((state) => state.deleteHabit);
-  const updateHabit = useHabitStore((state) => state.updateHabit);
-
-  const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
-
-  const toggleHabit = useHabitStore((state) => state.toggleHabit);
-  const [isAddFormVisible, setIsAddFormVisible] = useState(false);
 
   const todayHabits = habits.map((habit) => ({
     ...habit,
@@ -86,8 +152,6 @@ export default function TodayScreen() {
   }));
 
   const completedCount = todayHabits.filter((habit) => habit.done).length;
-
-  const [isHistoryVisible, setIsHistoryVisible] = useState(false);
 
   useEffect(() => {
     const sync = () => {
@@ -252,6 +316,62 @@ export default function TodayScreen() {
               )}
             </View>
           ))}
+        </View>
+
+        <View className="mt-10">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-xl font-bold text-brand-text">Tasks</Text>
+
+            <Pressable
+              onPress={() => {
+                setEditingTaskId(null);
+                setIsAddTaskFormVisible((visible) => !visible);
+              }}
+              className="rounded-full bg-brand-purple-strong px-4 py-2"
+            >
+              <Text className="text-sm font-semibold text-white">
+                {isAddTaskFormVisible ? "Cancel" : "+ Add Task"}
+              </Text>
+            </Pressable>
+          </View>
+
+          {isAddTaskFormVisible && (
+            <AddTaskForm
+              onCancel={() => setIsAddTaskFormVisible(false)}
+              onSave={(title, detail, dueAt, reminderEnabled) => {
+                addTask(title, detail, dueAt, reminderEnabled);
+                setIsAddTaskFormVisible(false);
+              }}
+            />
+          )}
+
+          <Text className="mb-3 mt-5 text-base font-semibold text-brand-text">
+            Today & overdue
+          </Text>
+
+          <View className="gap-3">
+            {todayAndOverdueTasks.length > 0 ? (
+              todayAndOverdueTasks.map(renderTask)
+            ) : (
+              <Text className="text-sm text-brand-muted">
+                No tasks due today.
+              </Text>
+            )}
+          </View>
+
+          <Text className="mb-3 mt-6 text-base font-semibold text-brand-text">
+            Upcoming
+          </Text>
+
+          <View className="gap-3">
+            {upcomingTasks.length > 0 ? (
+              upcomingTasks.map(renderTask)
+            ) : (
+              <Text className="text-sm text-brand-muted">
+                No upcoming tasks.
+              </Text>
+            )}
+          </View>
         </View>
       </View>
     </ScrollView>
