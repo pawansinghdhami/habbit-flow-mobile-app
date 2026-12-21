@@ -9,7 +9,17 @@ type ReminderHabit = {
   completedDates: string[];
 };
 
+type ReminderTask = {
+  id: string;
+  title: string;
+  dueAt: string;
+  reminderEnabled: boolean;
+  completed: boolean;
+};
+
 const REMINDER_SOURCE = "habbitflow-reminder";
+const TASK_REMINDER_SOURCE = "habbitflow-task-reminder";
+
 const REMINDER_OFFSETS = [30, 15, 5] as const;
 const DAYS_AHEAD = 7;
 
@@ -19,20 +29,30 @@ export type ReminderSyncResult = {
   truncated: boolean;
 };
 
-async function cancelManagedReminders() {
+async function cancelManagedReminders(source: string) {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
 
   for (const request of scheduled) {
     const data = request.content.data;
+
     if (
       typeof data === "object" &&
       data !== null &&
       "source" in data &&
-      data.source === REMINDER_SOURCE
+      data.source === source
     ) {
       await Notifications.cancelScheduledNotificationAsync(request.identifier);
     }
   }
+}
+
+async function getAvailableNotificationSlots(limit: number) {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  return Math.max(0, limit - scheduled.length);
+}
+
+function getPlatformNotificationLimit() {
+  return Platform.OS === "ios" ? 60 : 450;
 }
 
 export async function syncHabitReminders(
@@ -42,7 +62,7 @@ export async function syncHabitReminders(
   const enabledHabits = habits.filter((habit) => habit.reminderTime !== null);
 
   if (enabledHabits.length === 0) {
-    await cancelManagedReminders();
+    await cancelManagedReminders(REMINDER_SOURCE);
     return { permissionGranted: true, scheduledCount: 0, truncated: false };
   }
 
@@ -51,11 +71,11 @@ export async function syncHabitReminders(
     : await Notifications.getPermissionsAsync();
 
   if (!permission.granted) {
-    await cancelManagedReminders();
+    await cancelManagedReminders(REMINDER_SOURCE);
     return { permissionGranted: false, scheduledCount: 0, truncated: false };
   }
 
-  await cancelManagedReminders();
+  await cancelManagedReminders(REMINDER_SOURCE);
 
   const now = new Date();
   const requests: {
@@ -95,8 +115,9 @@ export async function syncHabitReminders(
   }
 
   requests.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
-  const platformLimit = Platform.OS === "ios" ? 60 : 450;
-  const selectedRequests = requests.slice(0, platformLimit);
+  const platformLimit = getPlatformNotificationLimit();
+  const availableSlots = await getAvailableNotificationSlots(platformLimit);
+  const selectedRequests = requests.slice(0, availableSlots);
 
   for (const request of selectedRequests) {
     await Notifications.scheduleNotificationAsync({
@@ -108,6 +129,93 @@ export async function syncHabitReminders(
           source: REMINDER_SOURCE,
           habitId: request.habit.id,
           dateKey: getLocalDateKey(request.targetDate),
+          minutesBefore: request.minutesBefore,
+        },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: request.fireAt,
+      },
+    });
+  }
+
+  return {
+    permissionGranted: true,
+    scheduledCount: selectedRequests.length,
+    truncated: requests.length > selectedRequests.length,
+  };
+}
+
+export async function syncTaskReminders(
+  tasks: ReminderTask[],
+  askPermission = false,
+): Promise<ReminderSyncResult> {
+  const enabledTasks = tasks.filter(
+    (task) => task.reminderEnabled && !task.completed,
+  );
+
+  const tasksWithDates = enabledTasks.map((task) => {
+    const targetDate = new Date(task.dueAt);
+
+    if (Number.isNaN(targetDate.getTime())) {
+      throw new Error(`Invalid due date for task "${task.title}".`);
+    }
+
+    return { task, targetDate };
+  });
+
+  if (enabledTasks.length === 0) {
+    await cancelManagedReminders(TASK_REMINDER_SOURCE);
+    return { permissionGranted: true, scheduledCount: 0, truncated: false };
+  }
+
+  const permission = askPermission
+    ? await Notifications.requestPermissionsAsync()
+    : await Notifications.getPermissionsAsync();
+
+  if (!permission.granted) {
+    await cancelManagedReminders(TASK_REMINDER_SOURCE);
+    return { permissionGranted: false, scheduledCount: 0, truncated: false };
+  }
+
+  await cancelManagedReminders(TASK_REMINDER_SOURCE);
+
+  const now = new Date();
+  const requests: {
+    task: ReminderTask;
+    targetDate: Date;
+    fireAt: Date;
+    minutesBefore: number;
+  }[] = [];
+
+  for (const { task, targetDate } of tasksWithDates) {
+    for (const minutesBefore of REMINDER_OFFSETS) {
+      const fireAt = new Date(targetDate.getTime() - minutesBefore * 60_000);
+
+      if (fireAt > now) {
+        requests.push({ task, targetDate, fireAt, minutesBefore });
+      }
+    }
+  }
+
+  requests.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+
+  const platformLimit = getPlatformNotificationLimit();
+  const availableSlots = await getAvailableNotificationSlots(platformLimit);
+  const selectedRequests = requests.slice(0, availableSlots);
+
+  for (const request of selectedRequests) {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: request.task.title,
+        body: `Task due at ${request.targetDate.toLocaleTimeString(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+        })}. Reminder: ${request.minutesBefore} minutes before.`,
+        sound: true,
+        data: {
+          source: TASK_REMINDER_SOURCE,
+          taskId: request.task.id,
           minutesBefore: request.minutesBefore,
         },
       },

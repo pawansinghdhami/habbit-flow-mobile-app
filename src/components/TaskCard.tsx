@@ -7,6 +7,7 @@ type TaskCardProps = {
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
   onEdit: () => void;
+  onOpen: () => void;
 };
 
 export default function TaskCard({
@@ -15,6 +16,7 @@ export default function TaskCard({
   onToggle,
   onDelete,
   onEdit,
+  onOpen,
 }: TaskCardProps) {
   function confirmDelete() {
     Alert.alert("Delete task?", `“${task.title}” will be deleted.`, [
@@ -30,25 +32,22 @@ export default function TaskCard({
   const dueAt = new Date(task.dueAt);
 
   return (
-    <View className="flex-row items-center rounded-2xl border border-brand-outline bg-brand-surface p-3">
+    <View
+      className="flex-row items-center rounded-2xl border border-brand-outline bg-brand-surface p-3"
+      style={{
+        elevation: 4,
+        shadowColor: "#241833",
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 4 },
+      }}
+    >
       <Pressable
-        onPress={() => onToggle(task.id)}
+        onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`${task.completed ? "Mark incomplete" : "Mark complete"}: ${task.title}`}
+        accessibilityLabel={`View details: ${task.title}`}
         className="flex-1 flex-row items-center"
       >
-        <View
-          className={`h-6 w-6 items-center justify-center rounded-full border ${
-            task.completed
-              ? "border-brand-purple bg-brand-purple"
-              : "border-brand-outline"
-          }`}
-        >
-          {task.completed && (
-            <Text className="text-xs font-bold text-brand-background">✓</Text>
-          )}
-        </View>
-
         <View className="ml-3 flex-1">
           <Text
             className={`text-base font-semibold ${
@@ -73,6 +72,26 @@ export default function TaskCard({
             <Text className="mt-1 text-xs font-semibold text-red-400">
               Overdue
             </Text>
+          )}
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={() => onToggle(task.id)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.completed }}
+        accessibilityLabel={`${task.completed ? "Mark incomplete" : "Mark complete"}: ${task.title}`}
+        className="ml-2 h-10 w-10 items-center justify-center"
+      >
+        <View
+          className={`h-6 w-6 items-center justify-center rounded-full border ${
+            task.completed
+              ? "border-brand-purple bg-brand-purple"
+              : "border-brand-outline"
+          }`}
+        >
+          {task.completed && (
+            <Text className="text-xs font-bold text-brand-background">✓</Text>
           )}
         </View>
       </Pressable>

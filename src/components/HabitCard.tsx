@@ -16,6 +16,7 @@ type HabitCardProps = {
     dayLabel: string;
     completed: boolean;
   }[];
+  onOpen: () => void;
 };
 
 export default function HabitCard({
@@ -25,6 +26,7 @@ export default function HabitCard({
   currentStreak,
   onEdit,
   weekHistory,
+  onOpen,
 }: HabitCardProps) {
   function confirmDelete() {
     Alert.alert(
@@ -42,11 +44,20 @@ export default function HabitCard({
   }
 
   return (
-    <View className="flex-row items-center rounded-2xl border border-brand-outline bg-brand-surface p-3">
+    <View
+      className="flex-row items-center rounded-2xl border border-brand-outline bg-brand-surface p-3"
+      style={{
+        elevation: 4,
+        shadowColor: "#241833",
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 4 },
+      }}
+    >
       <Pressable
-        onPress={() => onToggle(habit.id)}
+        onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`${habit.done ? "Mark incomplete" : "Mark complete"}: ${habit.title}`}
+        accessibilityLabel={`View details: ${habit.title}`}
         className="flex-1"
       >
         <View>
@@ -68,20 +79,6 @@ export default function HabitCard({
               {currentStreak > 0 && (
                 <Text className="mt-1 text-xs font-medium text-brand-purple">
                   {currentStreak} day{currentStreak === 1 ? "" : "s"} streak
-                </Text>
-              )}
-            </View>
-
-            <View
-              className={`h-6 w-6 items-center justify-center rounded-full border ${
-                habit.done
-                  ? "border-brand-purple bg-brand-purple"
-                  : "border-brand-outline"
-              }`}
-            >
-              {habit.done && (
-                <Text className="text-xs font-bold text-brand-background">
-                  ✓
                 </Text>
               )}
             </View>
@@ -116,6 +113,26 @@ export default function HabitCard({
               ))}
             </View>
           </View>
+        </View>
+      </Pressable>
+
+      <Pressable
+        onPress={() => onToggle(habit.id)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: habit.done }}
+        accessibilityLabel={`${habit.done ? "Mark incomplete" : "Mark complete"}: ${habit.title}`}
+        className="ml-2 h-10 w-10 items-center justify-center"
+      >
+        <View
+          className={`h-6 w-6 items-center justify-center rounded-full border ${
+            habit.done
+              ? "border-brand-purple bg-brand-purple"
+              : "border-brand-outline"
+          }`}
+        >
+          {habit.done && (
+            <Text className="text-xs font-bold text-brand-background">✓</Text>
+          )}
         </View>
       </Pressable>
 

@@ -1,7 +1,7 @@
 import "./global.css";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import TodayScreen from "./src/screens/TodayScreen";
+import RootNavigator from "./src/navigation/RootNavigator";
 import { vars } from "nativewind";
 import { useThemeStore } from "./src/store/themeStore";
 
@@ -19,8 +19,8 @@ Notifications.setNotificationHandler({
 const themeVariables = {
   dark: vars({
     "--color-brand-background": "11 10 16",
-    "--color-brand-surface": "21 19 29",
-    "--color-brand-elevated": "33 29 43",
+    "--color-brand-surface": "28 25 36",
+    "--color-brand-elevated": "39 34 49",
     "--color-brand-purple": "167 139 250",
     "--color-brand-purple-strong": "124 58 237",
     "--color-brand-text": "245 243 255",
@@ -29,9 +29,9 @@ const themeVariables = {
     "--color-brand-success": "134 239 172",
   }),
   light: vars({
-    "--color-brand-background": "248 247 252",
-    "--color-brand-surface": "255 255 255",
-    "--color-brand-elevated": "240 236 248",
+    "--color-brand-background": "240 242 255",
+    "--color-brand-surface": "248 244 252",
+    "--color-brand-elevated": "236 228 246",
     "--color-brand-purple": "109 40 217",
     "--color-brand-purple-strong": "109 40 217",
     "--color-brand-text": "24 19 33",
@@ -51,7 +51,7 @@ export default function App() {
         style={themeVariables[themeMode]}
       >
         <StatusBar style={themeMode === "dark" ? "light" : "dark"} />
-        <TodayScreen />
+        <RootNavigator />
       </SafeAreaView>
     </SafeAreaProvider>
   );
