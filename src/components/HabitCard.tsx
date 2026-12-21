@@ -11,6 +11,11 @@ type HabitCardProps = {
   onDelete: (id: string) => void;
   currentStreak: number;
   onEdit: () => void;
+  weekHistory: {
+    dateKey: string;
+    dayLabel: string;
+    completed: boolean;
+  }[];
 };
 
 export default function HabitCard({
@@ -19,6 +24,7 @@ export default function HabitCard({
   onDelete,
   currentStreak,
   onEdit,
+  weekHistory,
 }: HabitCardProps) {
   function confirmDelete() {
     Alert.alert(
@@ -41,37 +47,75 @@ export default function HabitCard({
         onPress={() => onToggle(habit.id)}
         accessibilityRole="button"
         accessibilityLabel={`${habit.done ? "Mark incomplete" : "Mark complete"}: ${habit.title}`}
-        className="flex-1 flex-row items-center"
+        className="flex-1"
       >
-        <View className="h-12 w-12 items-center justify-center rounded-xl bg-brand-elevated">
-          <Text className="text-lg font-bold text-brand-purple">
-            {habit.title.charAt(0)}
-          </Text>
-        </View>
+        <View>
+          <View className="flex-row items-center">
+            <View className="h-12 w-12 items-center justify-center rounded-xl bg-brand-elevated">
+              <Text className="text-lg font-bold text-brand-purple">
+                {habit.title.charAt(0)}
+              </Text>
+            </View>
 
-        <View className="ml-4 flex-1">
-          <Text className="text-base font-semibold text-brand-text">
-            {habit.title}
-          </Text>
-          <Text className="mt-1 text-sm text-brand-muted">{habit.detail}</Text>
+            <View className="ml-4 flex-1">
+              <Text className="text-base font-semibold text-brand-text">
+                {habit.title}
+              </Text>
+              <Text className="mt-1 text-sm text-brand-muted">
+                {habit.detail}
+              </Text>
 
-          {currentStreak > 0 && (
-            <Text className="mt-1 text-xs font-medium text-brand-purple">
-              {currentStreak} day{currentStreak === 1 ? "" : "s"} streak
+              {currentStreak > 0 && (
+                <Text className="mt-1 text-xs font-medium text-brand-purple">
+                  {currentStreak} day{currentStreak === 1 ? "" : "s"} streak
+                </Text>
+              )}
+            </View>
+
+            <View
+              className={`h-6 w-6 items-center justify-center rounded-full border ${
+                habit.done
+                  ? "border-brand-purple bg-brand-purple"
+                  : "border-brand-outline"
+              }`}
+            >
+              {habit.done && (
+                <Text className="text-xs font-bold text-brand-background">
+                  ✓
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <View className="mt-3">
+            <Text className="mb-1 text-[10px] text-brand-muted">
+              LAST 7 DAYS
             </Text>
-          )}
-        </View>
 
-        <View
-          className={`h-6 w-6 items-center justify-center rounded-full border ${
-            habit.done
-              ? "border-brand-purple bg-brand-purple"
-              : "border-brand-outline"
-          }`}
-        >
-          {habit.done && (
-            <Text className="text-xs font-bold text-brand-background">✓</Text>
-          )}
+            <View className="flex-row justify-between">
+              {weekHistory.map((day) => (
+                <View
+                  key={day.dateKey}
+                  accessible
+                  accessibilityLabel={`${day.dayLabel}: ${
+                    day.completed ? "completed" : "not completed"
+                  }`}
+                  className="items-center"
+                >
+                  <Text className="text-[10px] text-brand-muted">
+                    {day.dayLabel}
+                  </Text>
+                  <View
+                    className={`mt-1 h-3 w-3 rounded-full border ${
+                      day.completed
+                        ? "border-brand-purple bg-brand-purple"
+                        : "border-brand-outline"
+                    }`}
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
         </View>
       </Pressable>
 

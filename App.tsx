@@ -5,6 +5,17 @@ import TodayScreen from "./src/screens/TodayScreen";
 import { vars } from "nativewind";
 import { useThemeStore } from "./src/store/themeStore";
 
+import * as Notifications from "expo-notifications";
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
+
 const themeVariables = {
   dark: vars({
     "--color-brand-background": "11 10 16",

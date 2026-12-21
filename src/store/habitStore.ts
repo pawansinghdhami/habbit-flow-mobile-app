@@ -8,14 +8,24 @@ type Habit = {
   title: string;
   detail: string;
   completedDates: string[];
+  reminderTime: string | null;
 };
 
 type HabitStore = {
   habits: Habit[];
-  addHabit: (title: string, detail: string) => void;
+  addHabit: (
+    title: string,
+    detail: string,
+    reminderTime: string | null,
+  ) => void;
   deleteHabit: (id: string) => void;
   toggleHabit: (id: string, dateKey: string) => void;
-  updateHabit: (id: string, title: string, detail: string) => void;
+  updateHabit: (
+    id: string,
+    title: string,
+    detail: string,
+    reminderTime: string | null,
+  ) => void;
 };
 
 const initialHabits: Habit[] = [
@@ -24,18 +34,21 @@ const initialHabits: Habit[] = [
     title: "Drink water",
     detail: "8 glasses",
     completedDates: [],
+    reminderTime: null,
   },
   {
     id: "walk",
     title: "Morning walk",
     detail: "20 minutes",
     completedDates: [],
+    reminderTime: null,
   },
   {
     id: "reading",
     title: "Read a book",
     detail: "10 pages",
     completedDates: [],
+    reminderTime: null,
   },
 ];
 
@@ -73,6 +86,11 @@ function readPersistedHabits(persistedState: unknown): Habit[] | null {
       title: savedHabit.title,
       detail: savedHabit.detail,
       completedDates,
+      reminderTime:
+        typeof savedHabit.reminderTime === "string" &&
+        /^\d{2}:\d{2}$/.test(savedHabit.reminderTime)
+          ? savedHabit.reminderTime
+          : null,
     });
   }
   return habits;
@@ -83,7 +101,7 @@ export const useHabitStore = create<HabitStore>()(
     (set) => ({
       habits: initialHabits,
 
-      addHabit: (title, detail) =>
+      addHabit: (title, detail, reminderTime) =>
         set((state) => ({
           habits: [
             ...state.habits,
@@ -92,6 +110,7 @@ export const useHabitStore = create<HabitStore>()(
               title,
               detail,
               completedDates: [],
+              reminderTime,
             },
           ],
         })),
@@ -117,10 +136,10 @@ export const useHabitStore = create<HabitStore>()(
           }),
         })),
 
-      updateHabit: (id, title, detail) =>
+      updateHabit: (id, title, detail, reminderTime) =>
         set((state) => ({
           habits: state.habits.map((habit) =>
-            habit.id === id ? { ...habit, title, detail } : habit,
+            habit.id === id ? { ...habit, title, detail, reminderTime } : habit,
           ),
         })),
     }),
