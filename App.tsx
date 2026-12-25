@@ -4,6 +4,14 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { vars } from "nativewind";
 import { useThemeStore } from "./src/store/themeStore";
+import { useEffect } from "react";
+import { useTaskStore } from "./src/store/taskStore";
+import {
+  syncTaskReminders,
+  TASK_DONE_ACTION,
+  TASK_REMINDER_SOURCE,
+  TASK_SNOOZE_ACTION,
+} from "./src/services/notificationService";
 
 import * as Notifications from "expo-notifications";
 
@@ -18,31 +26,108 @@ Notifications.setNotificationHandler({
 
 const themeVariables = {
   dark: vars({
-    "--color-brand-background": "11 10 16",
-    "--color-brand-surface": "28 25 36",
-    "--color-brand-elevated": "39 34 49",
-    "--color-brand-purple": "167 139 250",
-    "--color-brand-purple-strong": "124 58 237",
-    "--color-brand-text": "245 243 255",
-    "--color-brand-muted": "161 161 170",
-    "--color-brand-outline": "49 42 60",
-    "--color-brand-success": "134 239 172",
+    "--color-brand-background": "18 16 24", // #121018
+    "--color-brand-surface": "28 25 37", // #1C1925
+    "--color-brand-elevated": "41 36 53", // #292435
+    "--color-brand-purple": "167 139 250", // #A78BFA
+    "--color-brand-purple-strong": "139 92 246", // #8B5CF6
+    "--color-brand-text": "245 242 250", // #F5F2FA
+    "--color-brand-muted": "164 157 177", // #A49DB1
+    "--color-brand-outline": "58 52 70", // #3A3446
+    "--color-brand-success": "74 222 128", // #4ADE80
   }),
   light: vars({
-    "--color-brand-background": "240 242 255",
-    "--color-brand-surface": "248 244 252",
-    "--color-brand-elevated": "236 228 246",
-    "--color-brand-purple": "109 40 217",
-    "--color-brand-purple-strong": "109 40 217",
-    "--color-brand-text": "24 19 33",
-    "--color-brand-muted": "107 101 117",
-    "--color-brand-outline": "221 214 232",
-    "--color-brand-success": "22 101 52",
+    "--color-brand-background": "250 249 252", // #FFFFFF
+    "--color-brand-surface": "255 255 255", // #FFFFFF
+    "--color-brand-elevated": "238 234 245", // #EEEAF5
+    "--color-brand-purple": "139 92 246", // #8B5CF6
+    "--color-brand-purple-strong": "139 92 246",
+    "--color-brand-text": "23 20 33", // #171421
+    "--color-brand-muted": "112 107 124",
+    "--color-brand-outline": "229 225 236",
+    "--color-brand-success": "34 197 94", // #22C55E
   }),
 };
 
+const handledTaskActions = new Set<string>();
+
+function waitForTaskStoreHydration(): Promise<void> {
+  if (useTaskStore.persist.hasHydrated()) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    const unsubscribe = useTaskStore.persist.onFinishHydration(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+async function handleTaskNotificationResponse(
+  response: Notifications.NotificationResponse,
+) {
+  const { actionIdentifier, notification } = response;
+  const data = notification.request.content.data;
+
+  const isDone = actionIdentifier === TASK_DONE_ACTION;
+  const isSnooze = actionIdentifier === TASK_SNOOZE_ACTION;
+
+  if (
+    (!isDone && !isSnooze) ||
+    data?.source !== TASK_REMINDER_SOURCE ||
+    typeof data?.taskId !== "string"
+  ) {
+    return;
+  }
+
+  const responseKey = `${notification.request.identifier}:${actionIdentifier}`;
+  if (handledTaskActions.has(responseKey)) return;
+  handledTaskActions.add(responseKey);
+
+  await waitForTaskStoreHydration();
+
+  const store = useTaskStore.getState();
+  if (!store.tasks.some((task) => task.id === data.taskId)) return;
+
+  if (isDone) {
+    store.setTaskCompleted(data.taskId, true);
+  } else {
+    store.setTaskSnoozedUntil(
+      data.taskId,
+      new Date(Date.now() + 10 * 60_000).toISOString(),
+    );
+  }
+
+  await syncTaskReminders(useTaskStore.getState().tasks);
+
+}
+
 export default function App() {
   const themeMode = useThemeStore((state) => state.mode);
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        void handleTaskNotificationResponse(response).catch((error) => {
+          console.error("Failed to handle task notification action:", error);
+        });
+      },
+    );
+
+    void Notifications.getLastNotificationResponseAsync()
+      .then(async (response) => {
+        if (!response) return;
+
+        await handleTaskNotificationResponse(response);
+        await Notifications.clearLastNotificationResponseAsync();
+      })
+      .catch((error) => {
+        console.error("Failed to read the last notification response:", error);
+      });
+
+    return () => subscription.remove();
+  }, []);
 
   return (
     <SafeAreaProvider>

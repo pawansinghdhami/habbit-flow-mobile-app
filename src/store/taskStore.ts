@@ -9,6 +9,7 @@ export type Task = {
   dueAt: string;
   reminderEnabled: boolean;
   completed: boolean;
+  snoozedUntil?: string | null;
 };
 
 type TaskStore = {
@@ -28,6 +29,8 @@ type TaskStore = {
   ) => void;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
+  setTaskCompleted: (id: string, completed: boolean) => void;
+  setTaskSnoozedUntil: (id: string, snoozedUntil: string) => void;
 };
 
 export const useTaskStore = create<TaskStore>()(
@@ -54,7 +57,14 @@ export const useTaskStore = create<TaskStore>()(
         set((state) => ({
           tasks: state.tasks.map((task) =>
             task.id === id
-              ? { ...task, title, detail, dueAt, reminderEnabled }
+              ? {
+                  ...task,
+                  title,
+                  detail,
+                  dueAt,
+                  reminderEnabled,
+                  snoozedUntil: null,
+                }
               : task,
           ),
         })),
@@ -67,7 +77,25 @@ export const useTaskStore = create<TaskStore>()(
       toggleTask: (id) =>
         set((state) => ({
           tasks: state.tasks.map((task) =>
-            task.id === id ? { ...task, completed: !task.completed } : task,
+            task.id === id
+              ? { ...task, completed: !task.completed, snoozedUntil: null }
+              : task,
+          ),
+        })),
+
+      setTaskCompleted: (id, completed) =>
+        set((state) => ({
+          tasks: state.tasks.map((task) =>
+            task.id === id ? { ...task, completed, snoozedUntil: null } : task,
+          ),
+        })),
+
+      setTaskSnoozedUntil: (id, snoozedUntil) =>
+        set((state) => ({
+          tasks: state.tasks.map((task) =>
+            task.id === id && !task.completed
+              ? { ...task, snoozedUntil }
+              : task,
           ),
         })),
     }),

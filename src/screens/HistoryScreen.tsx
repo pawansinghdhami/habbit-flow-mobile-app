@@ -11,7 +11,7 @@ type CalendarDay = {
 };
 
 type HistoryScreenProps = {
-  onBack: () => void;
+  onBack?: () => void;
 };
 
 export default function HistoryScreen({ onBack }: HistoryScreenProps) {
@@ -96,17 +96,19 @@ export default function HistoryScreen({ onBack }: HistoryScreenProps) {
 
   return (
     <ScrollView
-      className="flex-1"
+      className="flex-1 bg-brand-background"
       contentContainerStyle={{ paddingBottom: 32 }}
     >
       <View className="px-6 pt-6">
-        <Pressable
-          onPress={onBack}
-          accessibilityRole="button"
-          className="self-start rounded-full bg-brand-elevated px-4 py-2"
-        >
-          <Text className="font-semibold text-brand-text">‹ Today</Text>
-        </Pressable>
+        {onBack && (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            className="self-start rounded-full bg-brand-elevated px-4 py-2"
+          >
+            <Text className="font-semibold text-brand-text">‹ Today</Text>
+          </Pressable>
+        )}
 
         <Text className="mt-6 text-3xl font-bold text-brand-text">
           Habit history

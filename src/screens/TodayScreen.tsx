@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   AppState,
-  BackHandler,
   Pressable,
   ScrollView,
   Text,
@@ -10,11 +9,10 @@ import {
 } from "react-native";
 import AddHabitForm from "../components/AddHabitForm";
 import HabitCard from "../components/HabitCard";
-import ProgressCard from "../components/ProgressCard";
+import DashBoardHero from "../components/DashboardHero";
 import { useHabitStore } from "../store/habitStore";
 import { getCurrentStreak, getLocalDateKey } from "../utils/date";
 import { useThemeStore } from "../store/themeStore";
-import HistoryScreen from "./HistoryScreen";
 import {
   syncHabitReminders,
   syncTaskReminders,
@@ -24,7 +22,9 @@ import TaskCard from "../components/TaskCard";
 import { useTaskStore } from "../store/taskStore";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { RootStackParamList } from "../navigation/types";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import type { CompositeNavigationProp } from "@react-navigation/native";
+import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 
 async function refreshReminderSchedule(askPermission = false) {
   try {
@@ -110,9 +110,15 @@ export default function TodayScreen() {
   const [isAddTaskFormVisible, setIsAddTaskFormVisible] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<"habits" | "tasks">("habits");
   const navigation =
-    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+    useNavigation<
+      CompositeNavigationProp<
+        BottomTabNavigationProp<MainTabParamList, "Today">,
+        NativeStackNavigationProp<RootStackParamList>
+      >
+    >();
+
+  const [activeTab, setActiveTab] = useState<"habits" | "tasks">("habits");
 
   const today = new Date();
   const todayKey = getLocalDateKey(today);
@@ -205,6 +211,26 @@ export default function TodayScreen() {
 
   const completedCount = todayHabits.filter((habit) => habit.done).length;
 
+  const weeklyCompletedCount = todayHabits.reduce(
+    (count, habit) =>
+      count + habit.weekHistory.filter((day) => day.completed).length,
+    0,
+  );
+  const weeklyPossibleCount = habits.length * weekDays.length;
+  const weeklyPercentage =
+    weeklyPossibleCount > 0
+      ? Math.round((weeklyCompletedCount / weeklyPossibleCount) * 100)
+      : 0;
+
+  const hour = today.getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const dateLabel = today.toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+
   useEffect(() => {
     const syncWhenHydrated = () => {
       if (
@@ -236,24 +262,6 @@ export default function TodayScreen() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!isHistoryVisible) return;
-
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        setIsHistoryVisible(false);
-        return true;
-      },
-    );
-
-    return () => subscription.remove();
-  }, [isHistoryVisible]);
-
-  if (isHistoryVisible) {
-    return <HistoryScreen onBack={() => setIsHistoryVisible(false)} />;
-  }
-
   return (
     <ScrollView
       className="flex-1 bg-brand-background"
@@ -278,13 +286,6 @@ export default function TodayScreen() {
             </Text>
           </Pressable>
         </View>
-
-        <Text className="mt-8 text-3xl font-bold text-brand-text">
-          Your day, your way.
-        </Text>
-        <Text className="mt-2 text-base text-brand-muted">
-          A little progress adds up.
-        </Text>
 
         <View className="mt-6 flex-row rounded-xl bg-brand-elevated p-1">
           {(["habits", "tasks"] as const).map((tab) => {
@@ -313,13 +314,16 @@ export default function TodayScreen() {
         </View>
         {activeTab === "habits" && (
           <>
-            <ProgressCard
+            <DashBoardHero
+              greeting={greeting}
+              dateLabel={dateLabel}
               completedCount={completedCount}
-              total={habits.length}
+              totalHabits={habits.length}
+              weeklyPercentage={weeklyPercentage}
             />
 
             <Pressable
-              onPress={() => setIsHistoryVisible(true)}
+              onPress={() => navigation.navigate("History")}
               accessibilityRole="button"
               className="mt-4 items-center rounded-xl border border-brand-outline bg-brand-surface py-3"
               style={{
