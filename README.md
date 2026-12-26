@@ -4,6 +4,27 @@ HabbitFlow is a local-first habit and task tracker built with Expo and React Nat
 
 > The app is under active development. Data is currently stored on the device; there is no account system or cloud sync.
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Expo-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo" />
+  <img src="https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React Native" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/NativeWind-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="NativeWind" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Zustand-443E38?style=for-the-badge" alt="Zustand" />
+  <img src="https://img.shields.io/badge/AsyncStorage-4B5563?style=for-the-badge" alt="AsyncStorage" />
+  <img src="https://img.shields.io/badge/Expo_Notifications-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo Notifications" />
+  <img src="https://img.shields.io/badge/React_Navigation-6B46C1?style=for-the-badge" alt="React Navigation" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Architecture-Local--First-blue?style=flat-square" alt="Local First" />
+  <img src="https://img.shields.io/badge/Storage-On--Device-orange?style=flat-square" alt="On Device Storage" />
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS-success?style=flat-square" alt="Android and iOS" />
+  <img src="https://img.shields.io/badge/Status-Active%20Development-yellow?style=flat-square" alt="Active Development" />
+</p>
+
 ## Features
 
 - **Daily habits** — create, edit, and delete habits; check in each day; view streaks and recent completion history.
