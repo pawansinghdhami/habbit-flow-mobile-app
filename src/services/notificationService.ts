@@ -15,10 +15,15 @@ type ReminderTask = {
   dueAt: string;
   reminderEnabled: boolean;
   completed: boolean;
+  snoozedUntil?: string | null;
 };
 
 const REMINDER_SOURCE = "habbitflow-reminder";
-const TASK_REMINDER_SOURCE = "habbitflow-task-reminder";
+
+export const TASK_REMINDER_SOURCE = "habbitflow-task-reminder";
+export const TASK_REMINDER_CATEGORY = "TASK_REMINDER";
+export const TASK_DONE_ACTION = "TASK_DONE";
+export const TASK_SNOOZE_ACTION = "TASK_SNOOZE_10";
 
 const REMINDER_OFFSETS = [30, 15, 5] as const;
 const DAYS_AHEAD = 7;
@@ -178,6 +183,19 @@ export async function syncTaskReminders(
     return { permissionGranted: false, scheduledCount: 0, truncated: false };
   }
 
+  await Notifications.setNotificationCategoryAsync(TASK_REMINDER_CATEGORY, [
+    {
+      identifier: TASK_DONE_ACTION,
+      buttonTitle: "Done",
+      options: { opensAppToForeground: true },
+    },
+    {
+      identifier: TASK_SNOOZE_ACTION,
+      buttonTitle: "Snooze 10 min",
+      options: { opensAppToForeground: true },
+    },
+  ]);
+
   await cancelManagedReminders(TASK_REMINDER_SOURCE);
 
   const now = new Date();
@@ -186,6 +204,8 @@ export async function syncTaskReminders(
     targetDate: Date;
     fireAt: Date;
     minutesBefore: number;
+    snoozed: boolean;
+    followUp: boolean;
   }[] = [];
 
   for (const { task, targetDate } of tasksWithDates) {
@@ -193,8 +213,47 @@ export async function syncTaskReminders(
       const fireAt = new Date(targetDate.getTime() - minutesBefore * 60_000);
 
       if (fireAt > now) {
-        requests.push({ task, targetDate, fireAt, minutesBefore });
+        requests.push({
+          task,
+          targetDate,
+          fireAt,
+          minutesBefore,
+          snoozed: false,
+          followUp: false,
+        });
       }
+    }
+
+    if (task.snoozedUntil) {
+      const snoozedAt = new Date(task.snoozedUntil);
+
+      if (Number.isNaN(snoozedAt.getTime())) {
+        throw new Error(`Invalid snooze time for task "${task.title}".`);
+      }
+
+      if (snoozedAt > now) {
+        requests.push({
+          task,
+          targetDate,
+          fireAt: snoozedAt,
+          minutesBefore: 0,
+          snoozed: true,
+          followUp: false,
+        });
+      }
+    }
+
+    const followUpAt = new Date(targetDate.getTime() + 15 * 60_000);
+
+    if (followUpAt > now) {
+      requests.push({
+        task,
+        targetDate,
+        fireAt: followUpAt,
+        minutesBefore: 0,
+        snoozed: false,
+        followUp: true,
+      });
     }
   }
 
@@ -208,16 +267,32 @@ export async function syncTaskReminders(
     await Notifications.scheduleNotificationAsync({
       content: {
         title: request.task.title,
-        body: `Task due at ${request.targetDate.toLocaleTimeString(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-        })}. Reminder: ${request.minutesBefore} minutes before.`,
+        body: request.snoozed
+          ? `Snoozed reminder. Task due at ${request.targetDate.toLocaleTimeString(
+              undefined,
+              { hour: "numeric", minute: "2-digit" },
+            )}.`
+          : request.followUp
+            ? `This task is overdue. It was due at ${request.targetDate.toLocaleTimeString(
+                undefined,
+                { hour: "numeric", minute: "2-digit" },
+              )}.`
+            : `Task due at ${request.targetDate.toLocaleTimeString(undefined, {
+                hour: "numeric",
+                minute: "2-digit",
+              })}. Reminder: ${request.minutesBefore} minutes before.`,
         sound: true,
         data: {
           source: TASK_REMINDER_SOURCE,
           taskId: request.task.id,
           minutesBefore: request.minutesBefore,
+          reminderType: request.snoozed
+            ? "snooze"
+            : request.followUp
+              ? "followup"
+              : "scheduled",
         },
+        categoryIdentifier: TASK_REMINDER_CATEGORY,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
